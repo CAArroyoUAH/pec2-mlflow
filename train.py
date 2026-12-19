@@ -26,6 +26,7 @@ with mlflow.start_run(run_name="random_forest"):
     mlflow.log_metric("accuracy", acc)
 
     # Loggear modelo
-    mlflow.sklearn.log_model(model, artifact_path="model")
+    mlflow.sklearn.log_model(model, artifact_path="model",
+                             skops_trusted_types=["sklearn.tree._tree.Tree"])
 
     print(f"🏁 Accuracy: {acc:.4f}")
