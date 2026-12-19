@@ -30,3 +30,17 @@ Repositorio: [github.com/CAArroyoUAH/pec2-mlflow](https://github.com/CAArroyoUAH
 > - `BLD`: build e imágenes Docker
 > - `MAINT`: mantenimiento y ficheros de configuración
 > - `DOC`: documentación e informe
+
+---
+
+## Introducción: creación del entorno y del servidor MLflow
+
+Para intentar gestionar el entorno, librerías y versión que se va a utilizar durante la práctica se ha usado `uv` instalando las dependencias `mlflow`, `scikit-learn`, `pandas` y `requests` que son las que satisfacen las tareas que pide la práctica.
+
+Una vez instalado MLflow, lo ejecutamos como un servidor local donde se registrarán y guardarán los experimentos, también ejecutamos el Model Registry en una base de datos que se SQLite (`mlflow.db`).
+
+```Shell
+uv run mlflow server --backend-store-uri sqlite:///mlflow.db --port 5000
+```
+
+![1797679939201](image/informe/1797679939201.png)
