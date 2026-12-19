@@ -82,3 +82,92 @@ Una vez solucionado el error se ha ejecutado el código un par de veces para hac
 ![Interfaz de MLflow con el resultado de las ejecuciones](img/04-mlflow-ejecuciones.png)
 
 Como vemos aparecen las tres ejecuciones, una de ellas indicando el error que hemos comentado antes. Además, también he añadido la columna de métricas para revisar aquí el resultado que tanto en la terminal como aquí es el mismo y es diferente en las dos ejecuciones correctas. La accuracy cambia de una ejecución a otra 1 y 0.9737. Ni `train_test_split` ni el random forest tienen semilla de reproducibilidad como se ha indicado antes, así que cada ejecución usa una partición de los datos y unos árboles distintos. Tenemos además dos avisos de MLflow: `artifact_path` está obsoleto en MLflow y el segundo indica que no ha podido averiguar la versión de `pip` y que la añadirá sin versión al fichero `conda.yaml` del modelo. Ocurre porque los entornos creados con `uv` no incluyen `pip`. También vemos que se han generado a nivel local **`mlflow.db`y`mlartifacts/`** que son datos generados por el servidor.
+
+Solucionamos el error de `pip` añadiéndolo de forma explícita con `uv` y añadimos la semilla de reproducibilidad tanto en la partición como en el modelo. Además, añadirmos los parámetros `test_size=0.2` y `stratify=y`, para que el conjunto de test tenga la misma proporción. Al hacer la ejecución (ver la imagen siguiente) vemos que MLflow introduce las dos nuevas ejecuciones con el mismo resultado en _accuracy_.
+
+![Ejecución tras añadir la semilla de reproducibilidad](img/05-mlflow-semilla.png)
+
+La siguiente parte consiste en añadir otros dos modelos y registrar todas las métricas al igual que para el paso anterior. También se va a corregir el _warning_  referido a `artifact_path` que no había corregido anteriormente. Para ellos se van a añadir los modelos de regresión logística (`LogisticRegression()`) y de *Support Vector Machine* (SVM), o máquina de vectores de soporte (`SVC()`). En el enunciado se pide que cada modelo se entrene en un _run_ independiente y donde se haga _logging_ de:
+
+* Hiperparámetros que los obtendremos con el metodo `get_params()` y se registrarán con `mlflow.log_params`.
+* Métricas sobre el conjunto de test: accuracy, F1, *precision* y  *recall*.
+* El modelo que se registrará con `mlflow.sklearn.log_model`.
+
+Por tanto, nuestra nueva función quedará como:
+
+```Python
+# Datos
+# Datos
+SEED = 42
+X, y = load_iris(return_X_y=True, as_frame=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=SEED, stratify=y
+)
+
+# Modelos
+modelos = {
+    "logistic_regression": LogisticRegression(),
+    "random_forest": RandomForestClassifier(n_estimators=100,
+                                            random_state=SEED),
+    "svm": SVC(kernel="rbf", C=1.0),
+}
+
+for nombre, modelo in modelos.items():
+    with mlflow.start_run(run_name=nombre):
+        modelo.fit(X_train, y_train)
+        pred = modelo.predict(X_test)
+
+        mlflow.log_param("algorithm", nombre)
+        mlflow.log_params(modelo.get_params())
+
+      	# Métricas
+        metricas = {
+            "accuracy": accuracy_score(y_test, pred),
+            "f1_macro": f1_score(y_test, pred, average="macro"),
+            "precision_macro": precision_score(y_test, pred, average="macro"),
+            "recall_macro": recall_score(y_test, pred, average="macro"),
+        }
+
+      	# Loggear métricas
+        mlflow.log_metrics(metricas)
+
+        # Loggear modelo
+        mlflow.sklearn.log_model(
+            modelo,
+            name="model",
+            input_example=X_train.head(3),
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+
+        print(f"🏁 {nombre:<10} accuracy={metricas['accuracy']:.4f} "
+              f"f1={metricas['f1_macro']:.4f}")
+```
+
+Respecto a la versión anterior hay trescambios:
+
+- **`load_iris(as_frame=True)`** carga los datos como un DataFrame de `pandas`.
+- **`name="model"`** sustituye a `artifact_path` para eliminar el _warning_.
+- **`input_example`** sirve para que MLflow tome, en este caso, tres filas de ejemplo (`head(3)`). Con el `as_frame=True` anterior, además, se incluyen los nombres de las columnas.
+
+En cada _run_ he añadido el parámetro `algorithm` con el nombre del modelo ya que luego se nos pide etiquetar.
+
+## Registro de experimentos, métricas y artefactos en MLflow.
+
+Con la actualización anterior ahora podemos comprobar cómo se han registrado nuestros modelos, artefactos y sus métricas en MLflow. Sobre las métricas:
+
+- La accuracy es el porcentaje de flores bien clasificadas.
+- La precision de una clase indica de lasflores que el modelo asigna a esa clase cuántas lo son realmente.
+- El recall indica de las flores de una clase cuántas detecta el modelo.
+- El F1 es la combina las métrica de _precision_ y _recall_, y solo es alto si las dos lo son.
+
+Dado que Iris cuenta con tres clases, se utiliza la variante *macro* de cada métrica donde el F1 macro será la métrica que se usaremos en la siguiente parte para elegir el mejor modelo. En la siguiente imagen podemos ver la ejecución de los tres modelos y de sus métricas.
+
+![Entrenamiento de los tres modelos](img/06-train.png)
+
+En el detalle de cada _run_ se ven los parámetros (incluido `algorithm`), las métricas y el artefacto `model`. Dentro de `model` hay varios ficheros:
+
+- **`MLmodel`** describe cómo cargar el modelo e incluye su _signature_.
+- **`[COMPLETAR: nombre del fichero del modelo]`** es el modelo serializado con skops.
+- **`requirements.txt`, `conda.yaml` y `python_env.yaml`** contienen las dependencias necesarias para volver a ejecutarlo.
+
+![Detalle de un run: parámetros, métricas y artefactos](img/06-run-detalle.png)
