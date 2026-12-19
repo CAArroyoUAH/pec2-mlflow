@@ -2,8 +2,10 @@ import mlflow
 import mlflow.sklearn
 from sklearn.datasets import load_iris
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
+from sklearn.svm import SVC
 
 # MLflow experiment
 mlflow.set_tracking_uri("http://127.0.0.1:5000")
@@ -12,24 +14,45 @@ mlflow.set_experiment("iris-pec2")
 
 # Datos
 SEED = 42
-X, y = load_iris(return_X_y=True)
+X, y = load_iris(return_X_y=True, as_frame=True)
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=SEED, stratify=y
-    )
+)
 
-with mlflow.start_run(run_name="random_forest"):
-    # Modelo
-    model = RandomForestClassifier(n_estimators=100, random_state=SEED)
-    model.fit(X_train, y_train)
+# Modelos
+modelos = {
+    "logistic_regression": LogisticRegression(),
+    "random_forest": RandomForestClassifier(n_estimators=100,
+                                            random_state=SEED),
+    "svm": SVC(kernel="rbf", C=1.0),
+}
 
-    # Métricas
-    preds = model.predict(X_test)
-    acc = accuracy_score(y_test, preds)
-    mlflow.log_param("n_estimators", 100)
-    mlflow.log_metric("accuracy", acc)
+for nombre, modelo in modelos.items():
+    with mlflow.start_run(run_name=nombre):
+        modelo.fit(X_train, y_train)
+        pred = modelo.predict(X_test)
 
-    # Loggear modelo
-    mlflow.sklearn.log_model(model, artifact_path="model",
-                             skops_trusted_types=["sklearn.tree._tree.Tree"])
+        mlflow.log_param("algorithm", nombre)
+        mlflow.log_params(modelo.get_params())
 
-    print(f"🏁 Accuracy: {acc:.4f}")
+      	# Métricas
+        metricas = {
+            "accuracy": accuracy_score(y_test, pred),
+            "f1_macro": f1_score(y_test, pred, average="macro"),
+            "precision_macro": precision_score(y_test, pred, average="macro"),
+            "recall_macro": recall_score(y_test, pred, average="macro"),
+        }
+
+      	# Loggear métricas
+        mlflow.log_metrics(metricas)
+
+        # Loggear modelo
+        mlflow.sklearn.log_model(
+            modelo,
+            name="model",
+            input_example=X_train.head(3),
+            skops_trusted_types=["sklearn.tree._tree.Tree"],
+        )
+
+        print(f"🏁 {nombre:<10} accuracy={metricas['accuracy']:.4f} "
+              f"f1={metricas['f1_macro']:.4f}")
