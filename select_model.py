@@ -6,6 +6,7 @@ client = MlflowClient()
 
 exp = client.get_experiment_by_name("iris-pec2")
 runs = client.search_runs([exp.experiment_id],
+                          filter_string="metrics.f1_macro > 0",
                           order_by=["metrics.f1_macro DESC"])
 
 print("Ranking de modelos:")
