@@ -74,3 +74,11 @@ with mlflow.start_run(run_name="random_forest"):
 Al realizar una primera ejecución, me apareció un error de MLflow indicando que en mi versión los modelos de `scikit-learn` se guardan con `skops` que por lo que he visto es un tipo de formato en el cual se revisa los tipos de objetos que hay dentro y sólo se cargan aquellos que considera de confianza. El random forest contiene objetos `sklearn.tree._tree.Tree`, que `skops` no acepta por defecto por lo que se ha tenido que añadir el parámetro `skops_trusted_types=["sklearn.tree._tree.Tree"]` al método `sklearn.log_model` para solucionarlo como indicaba la propia solución del error.
 
 ![Error en MLflow por tipo de formato](img/02-error-mlflow.png)
+
+Una vez solucionado el error se ha ejecutado el código un par de veces para hacer comprobaciones, principalmente revisar que salían resultados distintos en las métricas al no meter reproducibilidad y además comprobar las ejecuciones en la UI local de MLflow.
+
+![Solución del error de MLflow y ejecución para revisar las métricas](img/03-error-mlflow-fixed.png)
+
+![Interfaz de MLflow con el resultado de las ejecuciones](img/04-mlflow-ejecuciones.png)
+
+Como vemos aparecen las tres ejecuciones, una de ellas indicando el error que hemos comentado antes. Además, también he añadido la columna de métricas para revisar aquí el resultado que tanto en la terminal como aquí es el mismo y es diferente en las dos ejecuciones correctas. La accuracy cambia de una ejecución a otra 1 y 0.9737. Ni `train_test_split` ni el random forest tienen semilla de reproducibilidad como se ha indicado antes, así que cada ejecución usa una partición de los datos y unos árboles distintos. Tenemos además dos avisos de MLflow: `artifact_path` está obsoleto en MLflow y el segundo indica que no ha podido averiguar la versión de `pip` y que la añadirá sin versión al fichero `conda.yaml` del modelo. Ocurre porque los entornos creados con `uv` no incluyen `pip`. También vemos que se han generado a nivel local **`mlflow.db`y`mlartifacts/`** que son datos generados por el servidor.
