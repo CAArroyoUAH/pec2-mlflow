@@ -43,4 +43,34 @@ Una vez instalado MLflow, lo ejecutamos como un servidor local donde se registra
 uv run mlflow server --backend-store-uri sqlite:///mlflow.db --port 5000
 ```
 
-![1797679939201](image/informe/1797679939201.png)
+![Interfaz de MLflow recién arrancada](img/01-mlflow-ui.png)
+
+## Entrenamiento
+
+Se ha partido del ejemplo de CI/CD visto en clase para empezar con el script de `train.py` donde se aplica un `RandomForestClassifier` sobre el _dataset_ de Iris, que registra en MLflow el número de árboles, la accuracy y el modelo.
+
+```Python
+# Datos
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(X, y)
+
+with mlflow.start_run(run_name="random_forest"):
+    # Modelo
+    model = RandomForestClassifier(n_estimators=100)
+    model.fit(X_train, y_train)
+
+    # Métricas
+    preds = model.predict(X_test)
+    acc = accuracy_score(y_test, preds)
+    mlflow.log_param("n_estimators", 100)
+    mlflow.log_metric("accuracy", acc)
+
+    # Loggear modelo
+    mlflow.sklearn.log_model(model, artifact_path="model")
+
+    print(f"🏁 Accuracy: {acc:.4f}")
+```
+
+Al realizar una primera ejecución, me apareció un error de MLflow indicando que en mi versión los modelos de `scikit-learn` se guardan con `skops` que por lo que he visto es un tipo de formato en el cual se revisa los tipos de objetos que hay dentro y sólo se cargan aquellos que considera de confianza. El random forest contiene objetos `sklearn.tree._tree.Tree`, que `skops` no acepta por defecto por lo que se ha tenido que añadir el parámetro `skops_trusted_types=["sklearn.tree._tree.Tree"]` al método `sklearn.log_model` para solucionarlo como indicaba la propia solución del error.
+
+![Error en MLflow por tipo de formato](img/02-error-mlflow.png)
