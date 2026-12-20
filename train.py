@@ -7,6 +7,7 @@ from sklearn.metrics import (accuracy_score, f1_score, precision_score,
                              recall_score)
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.svm import SVC
+
 from config import EXPERIMENT, SEED, TRACKING_URI
 
 # MLflow experiment
