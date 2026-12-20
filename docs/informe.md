@@ -68,7 +68,7 @@ with mlflow.start_run(run_name="random_forest"):
     # Loggear modelo
     mlflow.sklearn.log_model(model, artifact_path="model")
 
-    print(f"🏁 Accuracy: {acc:.4f}")
+    print(f" Accuracy: {acc:.4f}")
 ```
 
 Al realizar una primera ejecución, me apareció un error de MLflow indicando que en mi versión los modelos de `scikit-learn` se guardan con `skops` que por lo que he visto es un tipo de formato en el cual se revisa los tipos de objetos que hay dentro y sólo se cargan aquellos que considera de confianza. El random forest contiene objetos `sklearn.tree._tree.Tree`, que `skops` no acepta por defecto por lo que se ha tenido que añadir el parámetro `skops_trusted_types=["sklearn.tree._tree.Tree"]` al método `sklearn.log_model` para solucionarlo como indicaba la propia solución del error.
@@ -138,7 +138,7 @@ for nombre, modelo in modelos.items():
             skops_trusted_types=["sklearn.tree._tree.Tree"],
         )
 
-        print(f"🏁 {nombre:<10} accuracy={metricas['accuracy']:.4f} "
+        print(f" {nombre:<10} accuracy={metricas['accuracy']:.4f} "
               f"f1={metricas['f1_macro']:.4f}")
 ```
 
