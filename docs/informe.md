@@ -173,3 +173,121 @@ En el detalle de cada _run_ y _model_ podemos ver que se guardan las diferentes 
 ## Selección automática del mejor modelo según F1-score
 
 El siguiente punto pasa por elegir el mejor modelo en base a la métrica F1-score. Lo más sencillo es crear un segundo script (adicional para evitar que cada vez que se ejecute también se ejecute un _run_ de los modelos) que lea la métrica y los ordene en base a ella.
+
+```Python
+import mlflow
+from mlflow import MlflowClient
+
+mlflow.set_tracking_uri("http://127.0.0.1:5000")
+client = MlflowClient()
+
+exp = client.get_experiment_by_name("iris-pec2")
+runs = client.search_runs([exp.experiment_id],
+                              filter_string="metrics.cv_f1_macro > 0",
+                              order_by=["metrics.f1_macro DESC",
+                                        "metrics.cv_f1_macro DESC"])
+
+print("Ranking de modelos:")
+for r in runs:
+    print(f"* {r.info.run_name:<20} f1={r.data.metrics['f1_macro']:.4f}  "
+          f"cv_f1={r.data.metrics['cv_f1_macro']:.4f}")
+
+mejor = runs[0]
+print(f"Mejor modelo: {mejor.info.run_name}")
+```
+
+El código anterior hace una consulta en MLflow de los _runs_ del experimento y los ordena por F1 macro. El modelo ganador siempre es el primero que devuelve la consulta, es decir, no queda guardado en ningún lugar por lo que si se reentrena y cambian los resultados, la selección se actualiza sola. En un primer lugar la consulta también devolvía los _runs_ de la primera sección que o no tenían métrica o solo se había añadido la _accuracy_, peroesta corregido con el filtro `metrics.f1_macro > 0` que deja fuera los _runs_ sin F1. En un segundo lugar, al ejecutar nuestro entrenamiento hemos visto que hay dos modelos (regresión logística y SVM) que empatan en la métrica elegida (F1-score = 0.9666) por lo que es necesario realizar un desempate para quedarnos sólo con uno sde ellos. Para ello, en `train.py` he añadido una validación cruzada de *5-folds*, registrando, así, la media (`cv_f1_macro`) y la desviación típica (`cv_f1_macro_std`) del F1 macro.
+
+```python
+cv = cross_val_score(modelo, X_train, y_train, cv=5, scoring="f1_macro")
+# ...
+"cv_f1_macro": cv.mean(),
+"cv_f1_macro_std": cv.std(),
+```
+
+Al añadir esta validación cruzada, la regresión logística mostró un `ConvergenceWarning`. Es decir, el optimizador del modelo no convergía en las 100 iteraciones que usa por defecto, así que he subido el límite a `max_iter=500`. Por tanto, el criterio de selección mira primero el F1 macro en test y, en caso de empate, el F1 medio de la validación cruzada.
+
+| Modelo                | Accuracy         | F1 macro (test)  | F1 macro CV (media ± std) |
+| --------------------- | ---------------- | ---------------- | --------------------------- |
+| Regresión logística | 0.9667           | 0.9666           | 0.9665 ± 0.0167            |
+| Random forest         | 0.9              | 0.8997           | 0.9496 ± 0.0171            |
+| **SVM**         | **0.9667** | **0.9666** | **0.9749 ± 0.0205**  |
+
+![Clasificación de los últmos runs](img/11-mejor-modelo.png)
+
+Por tanto, el mejor modelo es **SVM** con un F1 medio de 0.9749 en la validación cruzada frente al 0.9665 de la regresión logística. La interfaz de MLflow también permite comparar los _runs_ entre sí, seleccionándolos y pulsando _Compare._
+
+![Comparación de modelos en MLflow](img/12-comparacion-modelo.png)
+
+## Registrar el modelo ganador en el Model Registry
+
+El siguiente paso es registrar el modelo en el Model Registry de MLflow. En la pestaña _Experiments_ > _iris-pec2_ >_Models_ se ve qué modelo ha quedado registrado, en nuestro caso el del SVM de la última ejecución aparece enlazado a `iris-classifier v1`.
+
+![Modelos del experimento: el SVM queda registrado como iris-classifier v1](img/13-modelregistry1.png)
+
+Cada vez que se registra un modelo con el mismo nombre se genera una nueva versión de modo que podemos consutlar el historial en caso de que cambiásemos algo y tocase revisarlo. Esto es tremendamente útil durante las fases de desarollo, por ejemplo, ejecuté varias veces `select_model.py` varias veces para corregir las etiquedas o la descripción y cada ejecución creó una versión.  En este caso se pueden consultar los cambios, obviamente en este caso es algo menor, pero resulta de gran utilidad si la complejidad se incrementase. Una posible sería comprobar si el _run_ ganador ya está registrado antes de crear una versión nueva, de ahí que haya creado un alias, en este caso `champion`, también en este punto y que se verá en las imágenes de la gobernanza
+
+```python
+client.set_registered_model_alias(MODEL_NAME, "champion", mv.version)
+```
+
+## Etiquetado del modelo para la gobernanza
+
+El enunciado pide cuatro etiquetas obligatorias:
+
+* **`stage: production candidate`** que indica el estado de la versión.
+* **`dataset: iris`** registra con qué datos se entrenó el modelo, lo cual es algo útil para seguir la trazabilidad.
+* **`algorithm`** indica qué tipo de modelo se ha elegido.
+* **`owner`** dice quién es el responsable de la versión. De nuevo, muy útil en equipos para controlar la trazabilidad.
+
+En la primera versión del script,  añadí las etiquetas se añadieron con `set_registered_model_tag`:
+
+```python
+client.set_registered_model_tag(MODEL_NAME, "stage", "production candidate")
+client.set_registered_model_tag(MODEL_NAME, "dataset", "iris")
+client.set_registered_model_tag(MODEL_NAME, "algorithm", algoritmo)
+client.set_registered_model_tag(MODEL_NAME, "owner", OWNER)
+```
+
+En la interfaz se ve que quedan asociadas al modelo registrado:
+
+![Etiquetas en el modelo y versión 1 sin etiquetas](img/14-modelregistry2.png)
+
+Esto como vimos es un problema de gobernanza ya que `stage` y `algorithm` describen una versión concreta y si en un reentrenamiento ganase otro algoritmo, una única etiqueta `algorithm` para todo el modelo sería «incorrecta» para alguna de las versiones. Por ellos, las etiquetas se han movido a la versión con `set_model_version_tag`:
+
+```python
+tags = {
+
+    "stage": "production candidate",
+    "dataset": "iris",
+    "algorithm": algoritmo,
+    "owner": OWNER,
+
+}
+for clave, valor in tags.items():
+    client.set_model_version_tag(MODEL_NAME, mv.version, clave, valor)
+```
+
+![Versión con las cuatro etiquetas obligatorias](img/15-modelregistry3.png)
+
+Además de las etiquetas, se ha añadido una descripción generada automáticamente mediante las variables de nuestro código, sus métricas y el identificador del _run_ del que procede. De nuevo, por temas de trazabilidad esto es excelente. Y se ha añadido como hemos indicado antes el alias.
+
+```python
+client.update_model_version(
+    MODEL_NAME,
+    mv.version,
+    description=f"{algoritmo} elegido por F1 macro y con desempate siguiendo "
+                f"validación cruzada "
+                f"({mejor.data.metrics['f1_macro']:.4f}, "
+                f"CV {mejor.data.metrics['cv_f1_macro']:.4f}). "
+                f"Run {mejor.info.run_id}.",
+)
+client.set_registered_model_alias(MODEL_NAME, "champion", mv.version)
+print(f"Registrado {MODEL_NAME} v{mv.version} con alias 'champion'")
+```
+
+En el apartado _Schema_ también se ve la _signature_ guardada con el modelo:
+
+![Versión 7: etiquetas, descripción y alias champion](img/16-modelregistry5.png)
+
+## Modelo vía MLflow Model Serving
