@@ -37,3 +37,16 @@ tags = {
 }
 for key, value in tags.items():
     client.set_model_version_tag(MODEL_NAME, mv.version, key, value)
+
+# Descripción y alias
+client.update_model_version(
+    MODEL_NAME,
+    mv.version,
+    description=f"{algoritmo} elegido por F1 macro y con desempate siguiendo "
+                f"validación cruzada "
+                f"({mejor.data.metrics['f1_macro']:.4f}, "
+                f"CV {mejor.data.metrics['cv_f1_macro']:.4f}). "
+                f"Run {mejor.info.run_id}.",
+)
+client.set_registered_model_alias(MODEL_NAME, "champion", mv.version)
+print(f"Registrado {MODEL_NAME} v{mv.version} con alias 'champion'")
