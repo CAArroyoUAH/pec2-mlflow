@@ -1,10 +1,11 @@
 import mlflow
 from mlflow import MlflowClient
+from config import EXPERIMENT, MODEL_NAME, OWNER, TRACKING_URI
 
-mlflow.set_tracking_uri("http://127.0.0.1:5000")
+mlflow.set_tracking_uri(TRACKING_URI)
 client = MlflowClient()
 
-exp = client.get_experiment_by_name("iris-pec2")
+exp = client.get_experiment_by_name(EXPERIMENT)
 runs = client.search_runs([exp.experiment_id],
                               filter_string="metrics.cv_f1_macro > 0",
                               order_by=["metrics.f1_macro DESC",

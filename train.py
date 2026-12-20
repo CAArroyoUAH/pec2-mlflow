@@ -7,14 +7,13 @@ from sklearn.metrics import (accuracy_score, f1_score, precision_score,
                              recall_score)
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.svm import SVC
+from config import EXPERIMENT, SEED, TRACKING_URI
 
 # MLflow experiment
-mlflow.set_tracking_uri("http://127.0.0.1:5000")
-experiment_name = "iris-pec2"
-mlflow.set_experiment("iris-pec2")
+mlflow.set_tracking_uri(TRACKING_URI)
+mlflow.set_experiment(EXPERIMENT)
 
 # Datos
-SEED = 42
 X, y = load_iris(return_X_y=True, as_frame=True)
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=SEED, stratify=y
@@ -37,8 +36,7 @@ for nombre, modelo in modelos.items():
 
         mlflow.log_param("algorithm", nombre)
         mlflow.log_params(modelo.get_params())
-
-      	# Métricas
+        # Métricas
         metricas = {
             "accuracy": accuracy_score(y_test, pred),
             "f1_macro": f1_score(y_test, pred, average="macro"),
@@ -48,7 +46,7 @@ for nombre, modelo in modelos.items():
             "cv_f1_macro_std": cv.std()
         }
 
-      	# Loggear métricas
+        # Loggear métricas
         mlflow.log_metrics(metricas)
 
         # Loggear modelo
