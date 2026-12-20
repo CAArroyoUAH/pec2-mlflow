@@ -29,7 +29,11 @@ print(f"\nGanador: {algoritmo} (run {mejor.info.run_id})")
 mv = mlflow.register_model(f"runs:/{mejor.info.run_id}/model", MODEL_NAME)
 
 # Etiquetas de gobernanza
-client.set_registered_model_tag(MODEL_NAME, "stage", "production candidate")
-client.set_registered_model_tag(MODEL_NAME, "dataset", "iris")
-client.set_registered_model_tag(MODEL_NAME, "algorithm", algoritmo)
-client.set_registered_model_tag(MODEL_NAME, "owner", OWNER)
+tags = {
+    "stage": "production candidate",
+    "dataset": "iris",
+    "algorithm": algoritmo,
+    "owner": OWNER,
+}
+for key, value in tags.items():
+    client.set_model_version_tag(MODEL_NAME, mv.version, key, value)
