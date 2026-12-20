@@ -151,7 +151,7 @@ Respecto a la versión anterior hay trescambios:
 
 En cada _run_ he añadido el parámetro `algorithm` con el nombre del modelo ya que luego se nos pide etiquetar.
 
-## Registro de experimentos, métricas y artefactos en MLflow.
+## Registro de experimentos, métricas y artefactos en MLflow
 
 Con la actualización anterior ahora podemos comprobar cómo se han registrado nuestros modelos, artefactos y sus métricas en MLflow. Sobre las métricas:
 
@@ -164,10 +164,12 @@ Dado que Iris cuenta con tres clases, se utiliza la variante *macro* de cada mé
 
 ![Entrenamiento de los tres modelos](img/06-train.png)
 
-En el detalle de cada _run_ se ven los parámetros (incluido `algorithm`), las métricas y el artefacto `model`. Dentro de `model` hay varios ficheros:
+En el detalle de cada _run_ y _model_ podemos ver que se guardan las diferentes métricas, parámetrros y artefactos. Estos últimos son interesantes porque consisten en diferentes archivos como **`MLmodel`** que describe cómo cargar el modelo e incluye su _signature,_ **`model.skops`** es el modelo serializado con skops y `requirements.txt`, `conda.yaml` y `python_env.yaml` contienen las dependencias necesarias para volver a ejecutarlo.
 
-- **`MLmodel`** describe cómo cargar el modelo e incluye su _signature_.
-- **`[COMPLETAR: nombre del fichero del modelo]`** es el modelo serializado con skops.
-- **`requirements.txt`, `conda.yaml` y `python_env.yaml`** contienen las dependencias necesarias para volver a ejecutarlo.
+![Resumen de un run](img/07-detalle1.png)
 
-![Detalle de un run: parámetros, métricas y artefactos](img/06-run-detalle.png)
+![Detalle de artefactos en el run del modelo](img/08-detalle2.png)
+
+## Selección automática del mejor modelo según F1-score
+
+El siguiente punto pasa por elegir el mejor modelo en base a la métrica F1-score. Lo más sencillo es crear un segundo script (adicional para evitar que cada vez que se ejecute también se ejecute un _run_ de los modelos) que lea la métrica y los ordene en base a ella.
