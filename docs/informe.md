@@ -291,3 +291,27 @@ En el apartado _Schema_ también se ve la _signature_ guardada con el modelo:
 ![Versión 7: etiquetas, descripción y alias champion](img/16-modelregistry5.png)
 
 ## Modelo vía MLflow Model Serving
+
+La idea ahora es exponer el modelo a través de una API para hacer _requests_, es decir, enviar y recibir desde la propia API. En este caso, MLflow lo hace con `mlflow models serve`, que descarga el modelo del registry que hemos hecho en la sección anterior y levanta un servidor REST. El primer intento falló porque no se indicó dónde estaba el servidor de MLflow. Sin la variable `MLFLOW_TRACKING_URI`, MLflow busca una base de datos `mlflow.db` en la carpeta actual. Como el comando se lanzó desde fuera del repositorio por error, creó una base de datos nueva y vacía, en la que no existía el modelo.
+
+![Error al servir el modelo sin MLFLOW_TRACKING_URI](img/17-serve-error.png)
+
+Se ha solucionado definiendo la variable antes de lanzar el comando. Como además en la PEC siempre se pide reproducibilidad he añadido un script de bash con este comando precisamente para evitar problemas y para poder repetirlo:
+
+```bash
+export MLFLOW_TRACKING_URI=http://127.0.0.1:5000
+uv run mlflow models serve -m "models:/iris-classifier@champion" -p 5001 --env-manager local
+```
+
+- **`models:/iris-classifier@champion`** carga la versión a la que apunta el alias `champion` que hemos generado antes.
+- **`-p 5001`** indica el puerto. En este caso 5001, porque el 5000 está ocupado la ejecución normal MLflow.
+- **`--env-manager local`** usa el entorno de uv del proyecto en lugar de crear uno nuevo.
+
+![Servicio del modelo en marcha](img/18-serving.png)
+
+El servicio se ejecuta con `uvicorn` en `127.0.0.1:5001`. Vamos a comprobar qe la API está activa con`/ping`.
+
+
+La comprobación con `/ping` devuelve `200 OK`, así que el servicio está listo para recibir peticiones:
+
+![Comprobación del servicio con /ping](img/19-ping.png)
