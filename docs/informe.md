@@ -333,3 +333,11 @@ resp = requests.post(URL, json=payload, timeout=30)
 ![Predicción de una flor de cada especie](img/22-e2e.png)
 
 Las tres predicciones (0, 53 y 107, elegidas aleatoriamente) coinciden con la especie real. Como estas flores forman parte del _dataset_ con el que se entrenó el modelo, la prueba demuestra que el servicio funciona _end-to-end_, pero no sirve para evaluar el modelo.
+
+---
+
+## Historial de commits
+
+Se ha ejecutado `git log --oneline` para mostrar el historial decommits. Únicamente faltará el de la actualización última que no saldrá
+
+![Log de Git](img/23-gitlog.png)
