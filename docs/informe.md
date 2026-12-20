@@ -309,9 +309,27 @@ uv run mlflow models serve -m "models:/iris-classifier@champion" -p 5001 --env-m
 
 ![Servicio del modelo en marcha](img/18-serving.png)
 
-El servicio se ejecuta con `uvicorn` en `127.0.0.1:5001`. Vamos a comprobar qe la API está activa con`/ping`.
-
-
-La comprobación con `/ping` devuelve `200 OK`, así que el servicio está listo para recibir peticiones:
+El servicio se ejecuta con `uvicorn` en `127.0.0.1:5001`. Vamos a comprobar qe la API está activa con`/ping`. La comprobación con `/ping` devuelve `200 OK`, así que el servicio está listo para recibir peticiones.
 
 ![Comprobación del servicio con /ping](img/19-ping.png)
+
+## Realizar una request HTTP de inferencia contra el modelo desplegado
+
+Como ya tenemos nuestro HTTP vamos a enviarle _requests_. La primera de ella se ha hecho con un `curl` enviando sólo los valores de una flor y se ha obtenido el error `SHEMA_ENFORCEMENT_FAILED` que es bastante autoexplicativo, MLflow comprueba los daots contra el _signature_ y no se cumple ese esquema ya que el modelo espera cuatro columnas obligatorias. 
+
+![Error de esquema en la primera petición](img/20-error-requests.png)
+
+El formato correcto es `dataframe_split`, que envía por separado los nombres de las columnas y los datos y aquí si se obtiene una predicción válida:
+
+![Petición correcta con curl](img/21-request-valido.png)
+
+donde `{"predictions": [0]}` nos indica la clase 0 que corresponde a _setosa_, que es la especie de esa flor. Para no escribir a mano los nombres de las columnas y probar más de una flor, la petición se ha pasado al script `request.py`. 
+
+```python
+payload = {"dataframe_split": muestras.to_dict(orient="split", index=False)}
+resp = requests.post(URL, json=payload, timeout=30)
+```
+
+![Predicción de una flor de cada especie](img/22-e2e.png)
+
+Las tres predicciones (0, 53 y 107, elegidas aleatoriamente) coinciden con la especie real. Como estas flores forman parte del _dataset_ con el que se entrenó el modelo, la prueba demuestra que el servicio funciona _end-to-end_, pero no sirve para evaluar el modelo.
