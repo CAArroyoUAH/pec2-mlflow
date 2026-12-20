@@ -97,7 +97,6 @@ Por tanto, nuestra nueva función quedará como:
 
 ```Python
 # Datos
-# Datos
 SEED = 42
 X, y = load_iris(return_X_y=True, as_frame=True)
 X_train, X_test, y_train, y_test = train_test_split(
